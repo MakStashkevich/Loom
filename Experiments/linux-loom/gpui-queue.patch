@@ -1,0 +1,152 @@
+diff --git a/crates/gpui_renderer_metal/src/metal_atlas.rs b/crates/gpui_renderer_metal/src/metal_atlas.rs
+index 0660484a..e8303c0f 100644
+--- a/crates/gpui_renderer_metal/src/metal_atlas.rs
++++ b/crates/gpui_renderer_metal/src/metal_atlas.rs
+@@ -311,11 +311,13 @@ impl MetalAtlasTextures {
+     ) -> Result<&mut MetalAtlasTexture> {
+         let size = if dedicated {
+             min_size.min(&MAX_TEXTURE_SIZE)
++        } else if !is_image {
++            Size { width: DevicePixels(512), height: DevicePixels(512) }
+         } else {
+             DEFAULT_ATLAS_SIZE
+         };
+         let texture_descriptor = MTLTextureDescriptor::new();
+-        // SAFETY: Both dimensions are clamped to the existing 1024..=16384 atlas size limits.
++        // SAFETY: Both dimensions are clamped to the existing 512..=16384 atlas size limits.
+         unsafe {
+             texture_descriptor.setWidth(size.width.0 as usize);
+             texture_descriptor.setHeight(size.height.0 as usize);
+@@ -541,6 +543,25 @@ mod tests {
+     use objc2_metal::{MTLCreateSystemDefaultDevice, MTLGPUFamily};
+     use std::borrow::Cow;
+ 
++    #[test]
++    fn non_image_pages_fit_the_largest_shared_tile() -> Result<()> {
++        let atlas = create_atlas();
++        let mut state = atlas.state.borrow_mut();
++        let tile = size(DevicePixels(512), DevicePixels(512));
++        assert!(!is_dedicated_size(tile));
++        for (is_image, side) in [(false, 512), (true, 1024)] {
++            let texture = state.backend.push_texture(
++                tile,
++                AtlasTextureKind::Polychrome,
++                false,
++                is_image,
++            )?;
++            assert_eq!(texture.metal_texture.width(), side);
++            assert_eq!(texture.metal_texture.height(), side);
++        }
++        Ok(())
++    }
++
+     #[test]
+     fn test_remove_clears_stale_keys_from_tiles_by_key() {
+         let atlas = create_atlas();
+diff --git a/crates/gpui_renderer_metal/src/metal_renderer.rs b/crates/gpui_renderer_metal/src/metal_renderer.rs
+index 0b48147c..f932caec 100644
+--- a/crates/gpui_renderer_metal/src/metal_renderer.rs
++++ b/crates/gpui_renderer_metal/src/metal_renderer.rs
+@@ -175,7 +175,7 @@ impl MetalRenderer {
+         let device = Self::create_device()?;
+         let layer = CAMetalLayer::new();
+         Self::configure_layer(&layer, &device, transparent, use_display_p3);
+-        Self::new_internal(device, Some(layer), !transparent, instance_buffer_pool)
++        Self::new_internal(device, Some(layer), !transparent, instance_buffer_pool, None)
+     }
+ 
+     /// Creates a renderer for a CAMetalLayer owned by a platform view, such as
+@@ -185,11 +185,20 @@ impl MetalRenderer {
+         instance_buffer_pool: Arc<Mutex<InstanceBufferPool>>,
+         layer: &CAMetalLayer,
+         transparent: bool,
++    ) -> Result<Self> {
++        Self::from_layer_with_queue_limit(instance_buffer_pool, layer, transparent, None)
++    }
++
++    pub fn from_layer_with_queue_limit(
++        instance_buffer_pool: Arc<Mutex<InstanceBufferPool>>,
++        layer: &CAMetalLayer,
++        transparent: bool,
++        limit: Option<std::num::NonZeroUsize>,
+     ) -> Result<Self> {
+         let device = Self::create_device()?;
+         let layer = layer.retain();
+         Self::configure_layer(&layer, &device, transparent, false);
+-        Self::new_internal(device, Some(layer), !transparent, instance_buffer_pool)
++        Self::new_internal(device, Some(layer), !transparent, instance_buffer_pool, limit)
+     }
+ 
+     fn configure_layer(
+@@ -230,7 +239,7 @@ impl MetalRenderer {
+     #[cfg(any(test, feature = "headless-renderer"))]
+     pub fn new_headless(instance_buffer_pool: Arc<Mutex<InstanceBufferPool>>) -> Result<Self> {
+         let device = Self::create_device()?;
+-        Self::new_internal(device, None, true, instance_buffer_pool)
++        Self::new_internal(device, None, true, instance_buffer_pool, None)
+     }
+ 
+     #[cfg(target_os = "macos")]
+@@ -267,6 +276,7 @@ impl MetalRenderer {
+         layer: Option<Retained<CAMetalLayer>>,
+         opaque: bool,
+         instance_buffer_pool: Arc<Mutex<InstanceBufferPool>>,
++        queue_limit: Option<std::num::NonZeroUsize>,
+     ) -> Result<Self> {
+         #[cfg(feature = "runtime_shaders")]
+         let library = device
+@@ -386,7 +396,11 @@ impl MetalRenderer {
+         let depth_write_state = build_depth_stencil_state(&device, true)?;
+         let depth_test_state = build_depth_stencil_state(&device, false)?;
+ 
+-        let command_queue = device.newCommandQueue().context("creating command queue")?;
++        let command_queue = match queue_limit {
++            Some(limit) => device.newCommandQueueWithMaxCommandBufferCount(limit.get()),
++            None => device.newCommandQueue(),
++        }
++        .context("creating command queue")?;
+         let supports_shared_storage = cfg!(target_os = "ios") || is_apple_gpu;
+         let sprite_atlas = Rc::new(MetalAtlas::new(device.clone(), supports_shared_storage));
+         let mut cache = ptr::null_mut();
+@@ -693,14 +707,17 @@ impl MetalRenderer {
+         viewport_size: Size<DevicePixels>,
+         damage: Option<Bounds<DevicePixels>>,
+     ) -> Result<Retained<ProtocolObject<dyn MTLCommandBuffer>>> {
+-        let command_buffer = self
+-            .command_queue
+-            .commandBuffer()
+-            .context("creating command buffer")?;
++        let command_buffer = self.scene_command_buffer()?;
+         self.encode_scene_damaged(scene, texture, viewport_size, &command_buffer, damage)?;
+         Ok(command_buffer)
+     }
+ 
++    pub fn scene_command_buffer(&self) -> Result<Retained<ProtocolObject<dyn MTLCommandBuffer>>> {
++        self.command_queue
++            .commandBuffer()
++            .context("creating command buffer")
++    }
++
+     pub fn encode_scene(
+         &mut self,
+         scene: &Scene,
+diff --git a/crates/gpui_renderer_metal/src/metal_renderer/custom.rs b/crates/gpui_renderer_metal/src/metal_renderer/custom.rs
+index 28251999..933b9ea6 100644
+--- a/crates/gpui_renderer_metal/src/metal_renderer/custom.rs
++++ b/crates/gpui_renderer_metal/src/metal_renderer/custom.rs
+@@ -67,7 +67,7 @@ impl MetalRenderer {
+     }
+ 
+     pub fn for_device(device: &ProtocolObject<dyn MTLDevice>) -> Result<Self> {
+-        Self::new_internal(device.retain(), None, false, Default::default())
++        Self::new_internal(device.retain(), None, false, Default::default(), None)
+     }
+ 
+     pub fn paint_custom(
+diff --git a/release_notes/added/metal-command-queue.md b/release_notes/added/metal-command-queue.md
+new file mode 100644
+index 00000000..fee6b171
+--- /dev/null
++++ b/release_notes/added/metal-command-queue.md
+@@ -0,0 +1 @@
++gpui_renderer_metal: Let callers limit the Metal command queue at layer creation and encode multiple scenes into one command buffer from the renderer.

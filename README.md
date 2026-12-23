@@ -1,3 +1,9 @@
+# Loom rendering experiments and Linux port notes
+
+I archived five merged contributions and a set of unfinished Metal experiments here. The Linux client still needs a native host for the original navigation and chat controllers. [What worked, where I stopped and why](Experiments/linux-loom/README.md).
+
+---
+
 # Loom
 
 Declarative UI engine for macOS: a SwiftUI-like language compiled to a validated binary document and rendered with Core Animation layers.

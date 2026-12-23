@@ -1,0 +1,13 @@
+diff --git a/Devkit/gpui/src/v2/paint/cache.rs b/Devkit/gpui/src/v2/paint/cache.rs
+index fa6b322f..0a488c8d 100644
+--- a/Devkit/gpui/src/v2/paint/cache.rs
++++ b/Devkit/gpui/src/v2/paint/cache.rs
+@@ -44,7 +44,7 @@ pub(super) struct Layer {
+ 
+ /// Side of a scratch page. Groups whose children change every frame are
+ /// packed into shared pages that render in one pass per page.
+-pub(super) const PAGE: u32 = 2048;
++pub(super) const PAGE: u32 = 1024;
+ pub(super) const GUTTER: u32 = 2;
+ 
+ pub(super) struct Page {

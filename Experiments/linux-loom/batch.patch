@@ -1,0 +1,255 @@
+diff --git a/Devkit/gpui/Cargo.lock b/Devkit/gpui/Cargo.lock
+index 3d0ca494..cb937436 100644
+--- a/Devkit/gpui/Cargo.lock
++++ b/Devkit/gpui/Cargo.lock
+@@ -1908,7 +1908,7 @@ dependencies = [
+ [[package]]
+ name = "gpui"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "accesskit",
+  "anyhow",
+@@ -1977,7 +1977,7 @@ dependencies = [
+ [[package]]
+ name = "gpui-macros"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "heck",
+  "proc-macro2",
+@@ -1988,7 +1988,7 @@ dependencies = [
+ [[package]]
+ name = "gpui_bench_metrics"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "anyhow",
+  "criterion",
+@@ -2000,7 +2000,7 @@ dependencies = [
+ [[package]]
+ name = "gpui_derive_refineable"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+@@ -2010,7 +2010,7 @@ dependencies = [
+ [[package]]
+ name = "gpui_http_client"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "anyhow",
+  "bytes",
+@@ -2027,7 +2027,7 @@ dependencies = [
+ [[package]]
+ name = "gpui_platform"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "anyhow",
+  "console_error_panic_hook",
+@@ -2043,7 +2043,7 @@ dependencies = [
+ [[package]]
+ name = "gpui_platform_apple"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "anyhow",
+  "async-task",
+@@ -2075,7 +2075,7 @@ dependencies = [
+ [[package]]
+ name = "gpui_platform_ios"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "anyhow",
+  "block2 0.6.2",
+@@ -2098,7 +2098,7 @@ dependencies = [
+ [[package]]
+ name = "gpui_platform_linux"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "accesskit",
+  "accesskit_unix",
+@@ -2140,7 +2140,7 @@ dependencies = [
+ [[package]]
+ name = "gpui_platform_macos"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "accesskit",
+  "accesskit_macos",
+@@ -2180,7 +2180,7 @@ dependencies = [
+ [[package]]
+ name = "gpui_platform_web"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "anyhow",
+  "async-channel",
+@@ -2209,7 +2209,7 @@ dependencies = [
+ [[package]]
+ name = "gpui_platform_windows"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "accesskit",
+  "accesskit_windows",
+@@ -2239,7 +2239,7 @@ dependencies = [
+ [[package]]
+ name = "gpui_refineable"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "gpui_derive_refineable",
+ ]
+@@ -2247,7 +2247,7 @@ dependencies = [
+ [[package]]
+ name = "gpui_renderer_d3d11"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "anyhow",
+  "etagere",
+@@ -2262,7 +2262,7 @@ dependencies = [
+ [[package]]
+ name = "gpui_renderer_metal"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "anyhow",
+  "block2 0.6.2",
+@@ -2284,7 +2284,7 @@ dependencies = [
+ [[package]]
+ name = "gpui_renderer_wgpu"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "anyhow",
+  "bytemuck",
+@@ -2311,7 +2311,7 @@ dependencies = [
+ [[package]]
+ name = "gpui_scheduler"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "async-task",
+  "backtrace",
+@@ -2326,7 +2326,7 @@ dependencies = [
+ [[package]]
+ name = "gpui_shared_string"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "schemars",
+  "serde",
+@@ -2336,7 +2336,7 @@ dependencies = [
+ [[package]]
+ name = "gpui_sum_tree"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "heapless",
+  "rayon",
+@@ -2345,7 +2345,7 @@ dependencies = [
+ [[package]]
+ name = "gpui_util"
+ version = "0.3.0"
+-source = "git+https://github.com/TelegramMessenger/gpui?rev=f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b#f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b"
++source = "git+https://github.com/TelegramMessenger/gpui?rev=03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9#03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9"
+ dependencies = [
+  "anyhow",
+  "log",
+diff --git a/Devkit/gpui/Cargo.toml b/Devkit/gpui/Cargo.toml
+index ea9fde69..dd0395ad 100644
+--- a/Devkit/gpui/Cargo.toml
++++ b/Devkit/gpui/Cargo.toml
+@@ -11,8 +11,8 @@ capture = ["desktop", "dep:image", "gpui/test-support", "gpui_platform/headless-
+ 
+ [dependencies]
+ futures = { version = "0.3", optional = true }
+-gpui = { git = "https://github.com/TelegramMessenger/gpui", rev = "f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b", default-features = false }
+-gpui_platform = { git = "https://github.com/TelegramMessenger/gpui", rev = "f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b", default-features = false, features = ["font-kit", "wayland", "x11"], optional = true }
++gpui = { git = "https://github.com/TelegramMessenger/gpui", rev = "03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9", default-features = false }
++gpui_platform = { git = "https://github.com/TelegramMessenger/gpui", rev = "03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9", default-features = false, features = ["font-kit", "wayland", "x11"], optional = true }
+ icu_segmenter = { version = "2.3", default-features = false, features = ["compiled_data"], optional = true }
+ image = { version = "0.25", default-features = false, features = ["png"], optional = true }
+ loom_media = { path = "../media", optional = true }
+@@ -30,7 +30,7 @@ winsafe = { version = "0.0.29", features = ["gdi"], optional = true }
+ 
+ [target.'cfg(target_os = "macos")'.dependencies]
+ anyhow = "1"
+-gpui_renderer_metal = { git = "https://github.com/TelegramMessenger/gpui", rev = "f3f671a3e7f5fdc413e15b774c61fc55a22ffb1b", features = ["headless-renderer"] }
++gpui_renderer_metal = { git = "https://github.com/TelegramMessenger/gpui", rev = "03cb3cd8659e4a7a4b617ed69f8cd8e72d5b5db9", features = ["headless-renderer"] }
+ objc2 = "0.6"
+ objc2-metal = { version = "0.3", default-features = false, features = ["std", "MTLAllocation", "MTLCommandBuffer", "MTLResource", "MTLTexture"] }
+ objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "CAMetalLayer"] }
+diff --git a/Devkit/gpui/src/v2/mod.rs b/Devkit/gpui/src/v2/mod.rs
+index e92a554e..4cc81a90 100644
+--- a/Devkit/gpui/src/v2/mod.rs
++++ b/Devkit/gpui/src/v2/mod.rs
+@@ -283,7 +283,12 @@ fn guard<T: Default>(f: impl FnOnce() -> Result<T>) -> T {
+ pub fn loom_gpui_v2_attach(layer: &Opaque<CAMetalLayer>, w: u32, h: u32, scale: f32) -> u64 {
+     static NEXT: AtomicU64 = AtomicU64::new(1);
+     guard(|| {
+-        let renderer = MetalRenderer::from_layer(Default::default(), layer, true)?;
++        let renderer = MetalRenderer::from_layer_with_queue_limit(
++            Default::default(),
++            layer,
++            true,
++            std::num::NonZeroUsize::new(4),
++        )?;
+         let surface = Surface::new(renderer, w, h, scale)?;
+         let id = NEXT.fetch_add(1, Ordering::Relaxed);
+         SURFACES.with_borrow_mut(|surfaces| surfaces.insert(id, surface));
+diff --git a/Devkit/gpui/src/v2/paint/groups.rs b/Devkit/gpui/src/v2/paint/groups.rs
+index b66e6519..39574365 100644
+--- a/Devkit/gpui/src/v2/paint/groups.rs
++++ b/Devkit/gpui/src/v2/paint/groups.rs
+@@ -309,17 +309,18 @@ impl Painter<'_, '_> {
+     /// Renders this frame's scratch pages, one pass each, before the frame
+     /// that samples them.
+     pub(super) fn flush(&mut self) -> Result<()> {
++        use objc2_metal::MTLCommandBuffer;
++        if self.cache.pages.is_empty() {
++            return Ok(());
++        }
+         self.cache.pages.sort_by_key(|page| std::cmp::Reverse(page.level));
++        let command = self.renderer.scene_command_buffer()?;
+         for page in &mut self.cache.pages {
+             let size = dimensions(PAGE, page.height)?;
+             page.scene.finish();
+-            let previous = self.renderer.take_scene_texture();
+-            self.renderer.set_scene_texture(Some(page.texture.clone()));
+-            let result = self.renderer.render_scene(&page.scene, size);
+-            self.renderer.take_scene_texture();
+-            self.renderer.set_scene_texture(previous);
+-            result?;
++            self.renderer.encode_scene(&page.scene, &page.texture, size, &command)?;
+         }
++        command.commit();
+         Ok(())
+     }
+ 

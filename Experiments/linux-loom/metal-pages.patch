@@ -1,0 +1,259 @@
+diff --git a/Devkit/gpui/src/v2/mod.rs b/Devkit/gpui/src/v2/mod.rs
+index c1dbdd19..1197abc5 100644
+--- a/Devkit/gpui/src/v2/mod.rs
++++ b/Devkit/gpui/src/v2/mod.rs
+@@ -184,7 +184,12 @@ fn guard<T: Default>(f: impl FnOnce() -> Result<T>) -> T {
+ pub fn loom_gpui_v2_attach(layer: &Opaque<CAMetalLayer>, w: u32, h: u32, scale: f32) -> u64 {
+     static NEXT: AtomicU64 = AtomicU64::new(1);
+     guard(|| {
+-        let renderer = MetalRenderer::from_layer(Default::default(), layer, true)?;
++        let renderer = MetalRenderer::from_layer_with_queue_limit(
++            Default::default(),
++            layer,
++            true,
++            std::num::NonZeroUsize::new(4),
++        )?;
+         let surface = Surface::new(renderer, w, h, scale)?;
+         let id = NEXT.fetch_add(1, Ordering::Relaxed);
+         SURFACES.with_borrow_mut(|surfaces| surfaces.insert(id, surface));
+diff --git a/Devkit/gpui/src/v2/paint/cache.rs b/Devkit/gpui/src/v2/paint/cache.rs
+index 2f4ce014..408aa1bc 100644
+--- a/Devkit/gpui/src/v2/paint/cache.rs
++++ b/Devkit/gpui/src/v2/paint/cache.rs
+@@ -44,10 +44,12 @@ pub(super) struct Layer {
+ 
+ /// Side of a scratch page. Groups whose children change every frame are
+ /// packed into shared pages that render in one pass per page.
+-pub(super) const PAGE: u32 = 2048;
++const PAGE: u32 = 2048;
++const SMALL_PAGE: u32 = 512;
+ pub(super) const GUTTER: u32 = 2;
+ 
+ pub(super) struct Page {
++    pub side: u32,
+     pub level: u32,
+     pub texture: GpuTexture,
+     owns_texture: bool,
+@@ -60,12 +62,12 @@ pub(super) struct Page {
+ impl Page {
+     fn alloc(&mut self, w: u32, h: u32) -> Option<(u32, u32)> {
+         let (w, h) = (w + 2 * GUTTER, h + 2 * GUTTER);
+-        if self.x + w > PAGE {
++        if self.x + w > self.side {
+             self.y += self.shelf;
+             self.x = 0;
+             self.shelf = 0;
+         }
+-        if self.x + w > PAGE || self.y + h > PAGE {
++        if self.x + w > self.side || self.y + h > self.side {
+             return None;
+         }
+         let at = (self.x + GUTTER, self.y + GUTTER);
+@@ -79,6 +81,7 @@ impl Page {
+ pub(in crate::v2) struct Cache {
+     pub(super) pages: Vec<Page>,
+     spare_scenes: Vec<Scene>,
++    last_large_frame: Option<u64>,
+     // Uncached layers by the frame they first appeared in and their last.
+     layer_seen: Map<Vec<u8>, (u64, u64)>,
+     layers: Map<Vec<u8>, Layer>,
+@@ -130,7 +133,8 @@ impl Cache {
+ 
+     #[cfg(test)]
+     pub(in crate::v2) fn pooled_pages(&self) -> usize {
+-        self.pool.get(&(PAGE, PAGE)).map_or(0, Vec::len)
++        self.pool.get(&(SMALL_PAGE, SMALL_PAGE)).map_or(0, Vec::len)
++            + self.pool.get(&(PAGE, PAGE)).map_or(0, Vec::len)
+     }
+ 
+     #[cfg(test)]
+@@ -141,6 +145,7 @@ impl Cache {
+     pub(in crate::v2) fn begin(&mut self, reset: bool) {
+         self.retained.clear();
+         if reset {
++            self.last_large_frame = None;
+             self.tiles.clear();
+             self.fresh.clear();
+             for (_, layer) in std::mem::take(&mut self.layers) {
+@@ -185,7 +190,7 @@ impl Cache {
+             page.scene.clear();
+             self.spare_scenes.push(page.scene);
+             if page.owns_texture {
+-                self.give((PAGE, PAGE), page.texture);
++                self.give((page.side, page.side), page.texture);
+             }
+         }
+         let mut freed = 0usize;
+@@ -256,28 +261,36 @@ impl Cache {
+         if w + 2 * GUTTER > PAGE || h + 2 * GUTTER > PAGE {
+             return Ok(None);
+         }
++        let large = w.max(h) + 2 * GUTTER > SMALL_PAGE;
++        if large {
++            self.last_large_frame = Some(self.frame);
++        }
+         let last = self.pages.iter().rposition(|page| page.level == level);
+         if let Some(index) = last
+             && let Some((x, y)) = self.pages[index].alloc(w, h)
+         {
+             return Ok(Some((index, x, y)));
+         }
++        let reuse_large = self.last_large_frame.is_some_and(|frame| self.frame - frame <= 2 * POOL_IDLE_FRAMES)
++            && self.pool.get(&(PAGE, PAGE)).is_some_and(|pages| !pages.is_empty());
++        let side = if large || reuse_large { PAGE } else { SMALL_PAGE };
+         let shared = if last.is_none() && level >= 2 {
+             self.pages
+                 .iter()
+-                .find(|page| page.level == level - 2)
+-                .map(|page| page.texture.clone())
++                .find(|page| page.level == level - 2 && page.side >= side)
++                .map(|page| (page.side, page.texture.clone()))
+         } else {
+             None
+         };
+         let owns_texture = shared.is_none();
+-        let texture = match shared.or_else(|| self.take((PAGE, PAGE))) {
++        let side = shared.as_ref().map_or(side, |(size, _)| *size);
++        let texture = match shared.map(|(_, texture)| texture).or_else(|| self.take((side, side))) {
+             Some(texture) => texture,
+             None => {
+                 // Rendering an empty scene allocates a private render target.
+                 let previous = renderer.take_scene_texture();
+                 renderer.set_scene_texture(None);
+-                let result = renderer.render_scene(&Scene::default(), dimensions(PAGE, PAGE)?);
++                let result = renderer.render_scene(&Scene::default(), dimensions(side, side)?);
+                 let texture = renderer.take_scene_texture();
+                 renderer.set_scene_texture(previous);
+                 result?;
+@@ -285,6 +298,7 @@ impl Cache {
+             }
+         };
+         let mut page = Page {
++            side,
+             level,
+             texture,
+             owns_texture,
+diff --git a/Devkit/gpui/src/v2/paint/groups.rs b/Devkit/gpui/src/v2/paint/groups.rs
+index 1f2f96b6..88bd7df3 100644
+--- a/Devkit/gpui/src/v2/paint/groups.rs
++++ b/Devkit/gpui/src/v2/paint/groups.rs
+@@ -1,5 +1,5 @@
+ use super::*;
+-use cache::{GUTTER, PAGE};
++use cache::GUTTER;
+ use gpu::GpuTexture;
+ 
+ fn transform(p: &[u8]) -> Transform {
+@@ -217,7 +217,7 @@ impl Painter<'_, '_> {
+                 self.level -= 1;
+                 self.cache.pages[page].scene = target;
+                 drawn?;
+-                let side = PAGE as f32;
++                let side = self.cache.pages[page].side as f32;
+                 uv = [
+                     x as f32 / side,
+                     y as f32 / side,
+@@ -295,17 +295,18 @@ impl Painter<'_, '_> {
+     /// Renders this frame's scratch pages, one pass each, before the frame
+     /// that samples them.
+     pub(super) fn flush(&mut self) -> Result<()> {
+-        let size = dimensions(PAGE, PAGE)?;
++        use objc2_metal::MTLCommandBuffer;
++        if self.cache.pages.is_empty() {
++            return Ok(());
++        }
+         self.cache.pages.sort_by_key(|page| std::cmp::Reverse(page.level));
++        let command = self.renderer.scene_command_buffer()?;
+         for page in &mut self.cache.pages {
++            let size = dimensions(page.side, page.side)?;
+             page.scene.finish();
+-            let previous = self.renderer.take_scene_texture();
+-            self.renderer.set_scene_texture(Some(page.texture.clone()));
+-            let result = self.renderer.render_scene(&page.scene, size);
+-            self.renderer.take_scene_texture();
+-            self.renderer.set_scene_texture(previous);
+-            result?;
++            self.renderer.encode_scene(&page.scene, &page.texture, size, &command)?;
+         }
++        command.commit();
+         Ok(())
+     }
+ 
+diff --git a/Devkit/gpui/src/v2/tests.rs b/Devkit/gpui/src/v2/tests.rs
+index ac700a7c..148dcf06 100644
+--- a/Devkit/gpui/src/v2/tests.rs
++++ b/Devkit/gpui/src/v2/tests.rs
+@@ -909,6 +909,73 @@ fn churn_bench() {
+     }
+ }
+ 
++#[test]
++fn changing_groups_share_a_page_after_a_tall_group_appears() {
++    let mut s = surface(96, 1360);
++    for step in 0..6 {
++        let mut list = List::new();
++        for height in [16., 1300.] {
++            list.push(9, &[F(0.5)]);
++            list.quad([step as f32, 0., 40., height], RED);
++            list.quad([8., 0., 12., height], BLUE);
++            list.push(10, &[]);
++        }
++        let pixels = s.read(&list.finish()).unwrap();
++        check(&pixels, 96, 12, 1200, [0, 0, 255, 128]);
++        check(&pixels, 96, 12, 8, [0, 0, 255, 192]);
++    }
++    assert_eq!(s.cache.pooled_pages(), 1);
++    assert_eq!(s.cache.pool_bytes(), 16 * 1024 * 1024);
++    for step in 0..8 {
++        let mut list = List::new();
++        list.push(9, &[F(0.5)]);
++        list.quad([step as f32, 0., 40., 16.], RED);
++        list.quad([8., 0., 12., 16.], BLUE);
++        list.push(10, &[]);
++        let pixels = s.read(&list.finish()).unwrap();
++        check(&pixels, 96, 12, 8, [0, 0, 255, 128]);
++        check(&pixels, 96, 12, 1200, [0, 0, 0, 0]);
++    }
++    assert_eq!(s.cache.pool_bytes(), 1024 * 1024);
++}
++
++#[test]
++fn scratch_pages_fit_small_and_tall_groups() {
++    for (height, side) in [(96, 512), (1360, 2048)] {
++        let mut list = List::new();
++        list.push(9, &[F(0.5)]);
++        list.quad([0., 0., 96., height as f32], RED);
++        list.quad([4., 0., 12., 12.], BLUE);
++        list.push(10, &[]);
++        let mut s = surface(96, height);
++        let pixels = s.read(&list.finish()).unwrap();
++        assert_eq!(s.cache.pooled_pages(), 1);
++        assert_eq!(s.cache.pool_bytes(), side * side * 4);
++        check(&pixels, 96, 8, 8, [0, 0, 255, 128]);
++    }
++}
++
++#[test]
++fn nested_small_group_reuses_large_scratch_page() {
++    let mut list = List::new();
++    list.push(9, &[F(0.5)]);
++    list.quad([0., 0., 96., 1360.], RED);
++    list.push(9, &[F(0.5)]);
++    list.quad([0., 0., 60., 60.], BLUE);
++    list.push(9, &[F(0.5)]);
++    list.quad([4., 4., 32., 32.], GREEN);
++    list.quad([8., 8., 16., 16.], WHITE);
++    for _ in 0..3 {
++        list.push(10, &[]);
++    }
++    let mut s = surface(96, 1360);
++    let pixels = s.read(&list.finish()).unwrap();
++    check(&pixels, 96, 12, 12, [191, 64, 128, 128]);
++    check(&pixels, 96, 12, 1300, [255, 0, 0, 128]);
++    assert_eq!(s.cache.pooled_pages(), 2);
++    assert_eq!(s.cache.pool_bytes(), 17 * 1024 * 1024);
++}
++
+ #[test]
+ fn nested_changing_groups_share_leveled_scratch_pages() {
+     // A mask inside a rotation inside a fading group, all changing each frame.

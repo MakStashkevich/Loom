@@ -1,0 +1,228 @@
+diff --git a/Sources/LoomUI/CoreTextBackend.swift b/Sources/LoomUI/CoreTextBackend.swift
+index ab6a281e..2fb924f1 100644
+--- a/Sources/LoomUI/CoreTextBackend.swift
++++ b/Sources/LoomUI/CoreTextBackend.swift
+@@ -519,6 +519,46 @@ extension LoomCoreTextBackend {
+         public var length: Int { storage.length }
+         public var typesetter: CTTypesetter { CTTypesetterCreateWithAttributedString(storage) }
+ 
++        private static let directionChanges = CharacterSet.newlines.union(CharacterSet(charactersIn: "\u{061C}\u{200E}\u{200F}\u{202A}\u{202B}\u{202C}\u{202D}\u{202E}\u{2066}\u{2067}\u{2068}\u{2069}"))
++
++        var isSingleParagraph: Bool {
++            let text = CFAttributedStringGetString(storage)!
++            return !CFStringFindCharacterFromSet(text, Self.directionChanges as CFCharacterSet, CFRange(location: 0, length: length), [], nil)
++        }
++
++        func tailTypesetter(at start: Int) -> CTTypesetter? {
++            let text = CFAttributedStringGetString(storage)!
++            func latin(_ i: Int) -> Bool {
++                let code = CFStringGetCharacterAtIndex(text, i)
++                return (65...90).contains(code) || (97...122).contains(code)
++            }
++            guard start > 128, latin(0) else { return nil }
++            var boundary = start - 64
++            while boundary > 0 && !(latin(boundary) && CFStringGetCharacterAtIndex(text, boundary - 1) == 32) {
++                boundary -= 1
++            }
++            guard boundary > 0 else { return nil }
++            let tail = NSMutableAttributedString(string: String(repeating: " ", count: boundary - 1) + "\n")
++            tail.append(storage.attributedSubstring(from: NSRange(location: boundary, length: length - boundary)))
++            return CTTypesetterCreateWithAttributedString(tail)
++        }
++
++        func matchesPrefix(of previous: Self, through end: Int) -> Bool {
++            guard end > 0, end < length, end < previous.length else { return false }
++            let prefix = CFRange(location: 0, length: end)
++            let before = CFStringCreateWithSubstring(nil, CFAttributedStringGetString(previous.storage), prefix)
++            guard CFStringCompareWithOptions(CFAttributedStringGetString(storage), before, prefix, []) == .compareEqualTo else { return false }
++            var index = 0
++            while index < end {
++                var a = CFRange(), b = CFRange()
++                let lhs = CFAttributedStringGetAttributes(storage, index, &a)
++                let rhs = CFAttributedStringGetAttributes(previous.storage, index, &b)
++                guard CFEqual(lhs, rhs) else { return false }
++                index = min(a.location + a.length, b.location + b.length)
++            }
++            return true
++        }
++
+         public func layout(width: CGFloat, lineLimit: Int? = nil, alignment: LoomTextAlignment = .leading, truncation: CTLineTruncationType = .end) -> LoomHostTextLayout? {
+             TextSystem.shapeAttributedText(storage, maxWidth: width, alignment: alignment, lineLimit: lineLimit, truncation: truncation)
+         }
+diff --git a/Sources/LoomUI/TextSystem.swift b/Sources/LoomUI/TextSystem.swift
+index 9e4d83b8..3934795c 100644
+--- a/Sources/LoomUI/TextSystem.swift
++++ b/Sources/LoomUI/TextSystem.swift
+@@ -1159,6 +1159,15 @@ public final class TextSystem: TextMeasurer {
+             linkNewest(i)
+         }
+     }
++    private struct WrappedText {
++        let label: LoomCoreTextBackend.Label
++        let width: CGFloat
++        let palette: Int
++        let lines: [CTLine]
++    }
++
++    private var previousWrap: WrappedText?
++    private var alternateWrap: WrappedText?
+     private var boxCache = BoxCache()
+     private let lock = NSLock()
+     private var warmedCount = 0
+@@ -1272,6 +1281,8 @@ public final class TextSystem: TextMeasurer {
+         defer { lock.unlock() }
+         fonts.removeAll()
+         plainEllipsis = nil
++        previousWrap = nil
++        alternateWrap = nil
+         typesetters = TypesetterCache()
+         var fresh = BoxCache()
+         swap(&fresh, &boxCache)
+@@ -1935,6 +1946,8 @@ public final class TextSystem: TextMeasurer {
+         layoutCount += 1
+         let theme = current
+         let known = fonts[k.font]
++        let previous = k.spans.isNull ? nil : (previousWrap?.width == width ? previousWrap : alternateWrap)
++        let revision = generation
+         lock.unlock()
+         let usesNativeFont = theme.nativeFont(k.font) != nil
+         let nativeTruncationInk = usesNativeFont && !k.spans.isNull ? k.font.style.flatMap(theme.nativeRichTruncationInk) : nil
+@@ -2095,9 +2108,7 @@ public final class TextSystem: TextMeasurer {
+                 return box
+             }
+         }
+-        let typesetter = sharedTypesetter()
+         let length = string.length
+-        let breaker = LoomTypesetter.Breaker(typesetter, length: length)
+         var lines: [CTLine] = []
+         var origins: [CGPoint] = []
+         var truncated = false
+@@ -2105,6 +2116,27 @@ public final class TextSystem: TextMeasurer {
+         var start = 0
+         var maxW: CGFloat = 0
+         var y: CGFloat = 0
++        let reusable = length > 1_024 && length <= 32_768 && !k.spans.isNull && !k.secret && k.host == nil
++            && limit == Int.max && k.truncation != TextKey.balance && firstLineIndent == 0
++            && quoteRanges.isEmpty && parsedImages.isEmpty && parsedEmojis.isEmpty
++            && string.string.first?.isLetter == true
++            && string.isSingleParagraph
++        if reusable, let previous, previous.width == width, previous.palette == theme.identity,
++           previous.lines.count >= 5 {
++            let count = previous.lines.count - 3
++            let end = CTLineGetStringRange(previous.lines[count + 1]).location
++            if string.matchesPrefix(of: previous.label, through: end) {
++                for line in previous.lines.prefix(count) {
++                    origins.append(CGPoint(x: 0, y: baseline(lines.count)))
++                    lines.append(line)
++                    maxW = max(maxW, min(width, LoomTypesetter.lineWidth(line)))
++                    y += lineHeight + spacing
++                }
++                start = CTLineGetStringRange(previous.lines[count]).location
++            }
++        }
++        let tail = start > 0 ? string.tailTypesetter(at: start) : nil
++        let breaker = LoomTypesetter.Breaker(tail ?? sharedTypesetter(), length: length)
+         let breakWidth = k.truncation == TextKey.balance && limit == Int.max ? TextSystem.balancedWidth(breaker, width: width) : width
+         var quoteBoxes: [TextQuote] = []
+         if !quoteRanges.isEmpty {
+@@ -2194,6 +2226,14 @@ public final class TextSystem: TextMeasurer {
+         box.noteColors(string, theme)
+         box.truncationSource = truncationSource
+         box.quotes = quoteBoxes
++        if reusable {
++            lock.lock()
++            if revision == generation {
++                if previousWrap?.width != width { alternateWrap = previousWrap }
++                previousWrap = WrappedText(label: string, width: width, palette: theme.identity, lines: lines)
++            }
++            lock.unlock()
++        }
+         return box
+     }
+ 
+diff --git a/Tests/LoomUITests/StreamingLineTests.swift b/Tests/LoomUITests/StreamingLineTests.swift
+new file mode 100644
+index 00000000..0fd4eaaf
+--- /dev/null
++++ b/Tests/LoomUITests/StreamingLineTests.swift
+@@ -0,0 +1,80 @@
++import AppKit
++import XCTest
++@testable import LoomCore
++@testable import LoomUI
++
++final class StreamingLineTests: XCTestCase {
++    private func render(_ system: TextSystem, _ body: String, _ tail: String, width: CGFloat = 340, weight: String = "semibold") throws -> TextBox {
++        system.sharedBoxes = nil
++        var key = TextKey(text: "", font: FontSpec(size: 14), lineLimit: 0, align: .start, strike: false, underline: false)
++        key.markdown = "rich"
++        key.spans = .list([.record(["text": .string(body), "weight": .string(weight)]), .record(["text": .string(tail)])])
++        return try XCTUnwrap(system.layout(key, width: width, generation: nil))
++    }
++
++    func testReusesOnlyStableLines() throws {
++        let system = TextSystem(theme: .light)
++        let body = String(repeating: "Hello привет 日本語 👍🏽 عندما نلتقي test ", count: 100)
++        var last = try render(system, body, "first")
++        for tail in ["some much longer text here", "x", "👩‍💻 e\u{301}", "مرحبا"] {
++            let box = try render(system, body, tail)
++            XCTAssertTrue(box.lines[0] === last.lines[0])
++            compare(box, try render(TextSystem(theme: .light), body, tail))
++            last = box
++        }
++        compare(try render(system, body, "end", weight: "regular"), try render(TextSystem(theme: .light), body, "end", weight: "regular"))
++        compare(try render(system, body, "end", width: 321), try render(TextSystem(theme: .light), body, "end", width: 321))
++    }
++
++    func testAlternatingWidths() throws {
++        let system = TextSystem(theme: .light)
++        let body = String(repeating: "Some longer text 日本語 abc مرحبا ", count: 60)
++        let first = try render(system, body, "first", width: 356)
++        let second = try render(system, body, "first", width: 354)
++        for (width, original) in [(CGFloat(356), first), (CGFloat(354), second)] {
++            let next = try render(system, body, "next", width: width)
++            XCTAssertTrue(original.lines[0] === next.lines[0])
++            compare(next, try render(TextSystem(theme: .light), body, "next", width: width))
++        }
++    }
++
++    func testChangingTailMatchesFullLayout() throws {
++        let system = TextSystem(theme: .light)
++        let unit = "Some text привет 👍🏽 日本語 hello مرحبا (12) 👩‍💻 hello "
++        let body = String(repeating: unit, count: 40)
++        let suffix = String(repeating: unit, count: 5)
++        for n in Array(stride(from: 0, to: suffix.count, by: 9)) + [23, 140, 0] {
++            let tail = String(suffix.prefix(n))
++            compare(try render(system, body, tail), try render(TextSystem(theme: .light), body, tail))
++        }
++        let edited = "Changed " + body.dropFirst(8)
++        compare(try render(system, edited, "end"), try render(TextSystem(theme: .light), edited, "end"))
++    }
++
++    func testBypassesParagraphAndDirectionChanges() throws {
++        for separator in ["\n", "\u{2067}"] {
++            let system = TextSystem(theme: .light)
++            let body = String(repeating: "Some longer text " + separator, count: 100)
++            let first = try render(system, body, "first")
++            let next = try render(system, body, "next")
++            XCTAssertFalse(first.lines[0] === next.lines[0])
++            compare(next, try render(TextSystem(theme: .light), body, "next"))
++        }
++    }
++
++    private func compare(_ box: TextBox, _ full: TextBox) {
++        XCTAssertEqual(box.size, full.size)
++        XCTAssertEqual(box.origins, full.origins)
++        XCTAssertEqual(box.lines.count, full.lines.count)
++        for (a, b) in zip(box.lines, full.lines) {
++            XCTAssertEqual(CTLineGetGlyphCount(a), CTLineGetGlyphCount(b))
++            let range = CTLineGetStringRange(b)
++            for i in [range.location, range.location + range.length / 2, range.location + range.length] {
++                XCTAssertEqual(CTLineGetOffsetForStringIndex(a, i, nil), CTLineGetOffsetForStringIndex(b, i, nil))
++            }
++            XCTAssertEqual(CTLineGetStringRange(a).location, CTLineGetStringRange(b).location)
++            XCTAssertEqual(CTLineGetStringRange(a).length, CTLineGetStringRange(b).length)
++            XCTAssertEqual(CTLineGetTypographicBounds(a, nil, nil, nil), CTLineGetTypographicBounds(b, nil, nil, nil))
++        }
++    }
++}
